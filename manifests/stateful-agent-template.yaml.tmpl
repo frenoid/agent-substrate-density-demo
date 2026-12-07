@@ -1,0 +1,25 @@
+metadata:
+  atespace: density-demo
+  name: stateful-agent
+workerSelector:
+  matchLabels:
+    workload: stateful-agent
+containers:
+  - name: agent
+    image: __AGENT_IMAGE__
+    volumeMounts:
+      - name: data
+        mountPath: /data
+    wakeupProbe:
+      httpGet:
+        path: /healthz
+        port: 80
+volumes:
+  - name: data
+    durableDir: {}
+resources:
+  limits:
+    cpuMillicores: 250
+    memoryBytes: 268435456 # 256 MiB
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

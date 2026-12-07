@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: density-demo
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: density-workers
+  namespace: density-demo
+  labels:
+    workload: stateful-agent
+spec:
+  replicas: 8
+  workerImage: __WORKER_IMAGE__
+  sandboxClasses:
+    - name: gvisor
+  template:
+    resources:
+      limits:
+        cpu: "500m"
+        memory: 512Mi
+      requests:
+        cpu: "100m"
+        memory: 512Mi
