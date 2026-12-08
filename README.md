@@ -2,6 +2,9 @@
 
 A self-contained, zero-dependency Go demo showing how [Agent Substrate](https://ate.dev/) solves the **AI agent density problem** by multiplexing **250 stateful AI agent Actors across just 8 warm gVisor Worker Pods** on a local `kind` cluster.
 
+![Agent Substrate multiplexing in action](assets/agent-substrate-demo-animated.gif)
+
+
 ## What This Demo Proves
 
 * **31.25:1 Active Density:** 250 registered Actors (`agent-001` through `agent-250`) consume **0 Pods** while suspended, sharing a static 8-Pod `WorkerPool`.
