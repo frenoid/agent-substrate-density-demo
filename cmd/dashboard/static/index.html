@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agent Substrate — Live Multiplexing Matrix</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --border: #233052;
+      --text: #e6edf7;
+      --muted: #8a9bb8;
+      --green: #22c55e;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --cyan: #06b6d4;
+      --slate: #1c2540;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 13px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi.green .val { color: var(--green); }
+    .kpi.cyan .val { color: var(--cyan); }
+    .kpi.amber .val { color: var(--amber); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 18px;
+      align-items: start;
+    }
+    .section-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 10px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+    .workers {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .worker {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 104px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .worker.busy { border-color: rgba(34, 197, 94, 0.7); box-shadow: 0 0 14px rgba(34, 197, 94, 0.12); }
+    .worker.spotlight { border-color: var(--cyan); box-shadow: 0 0 18px rgba(6, 182, 212, 0.35); }
+    .worker-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+    .worker-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .slot {
+      margin-top: 10px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      background: #0d1426;
+      border: 1px dashed var(--border);
+      color: var(--muted);
+    }
+    .slot.active {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid var(--green);
+      color: #dcfce7;
+      font-weight: 600;
+    }
+    .slot.spotlight {
+      background: rgba(6, 182, 212, 0.2);
+      border: 1px solid var(--cyan);
+      color: #cffafe;
+    }
+
+    .grid-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .actor-grid {
+      display: grid;
+      grid-template-columns: repeat(25, 1fr);
+      gap: 4px;
+    }
+    .tile {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      background: var(--slate);
+      border: 1px solid rgba(255,255,255,0.04);
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4b5c82;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .tile.RUNNING { background: var(--green); color: #052e16; font-weight: 700; transform: scale(1.06); }
+    .tile.RESUMING { background: var(--blue); color: #082f49; font-weight: 700; }
+    .tile.SUSPENDING { background: var(--amber); color: #451a03; font-weight: 700; }
+    .tile.spotlight { outline: 2px solid var(--cyan); outline-offset: 1px; z-index: 2; }
+
+    .feed {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      max-height: 620px;
+      overflow-y: auto;
+    }
+    .event {
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #0d1426;
+      border-left: 3px solid var(--blue);
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    .event.spotlight { border-left-color: var(--cyan); background: rgba(6, 182, 212, 0.1); }
+    .event .ts { color: var(--muted); font-size: 10px; }
+    .legend { display: flex; gap: 14px; font-size: 11px; color: var(--muted); }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+    .err-banner {
+      display: none;
+      background: rgba(239,68,68,0.15);
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Agent Substrate — Stateful Multiplexing Matrix</h1>
+      <div class="sub" id="meta">Connecting to control plane...</div>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--green)"></i>RUNNING</span>
+      <span><i class="dot" style="background:var(--blue)"></i>RESUMING</span>
+      <span><i class="dot" style="background:var(--amber)"></i>SUSPENDING</span>
+      <span><i class="dot" style="background:var(--slate)"></i>SUSPENDED (0 Pods)</span>
+      <span><i class="dot" style="outline:2px solid var(--cyan)"></i>Spotlight Actor</span>
+    </div>
+  </header>
+
+  <div id="err" class="err-banner"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Registered Actors</div><div class="val" id="k-total">0</div></div>
+    <div class="kpi green"><div class="label">Active Running</div><div class="val" id="k-run">0</div></div>
+    <div class="kpi"><div class="label">Suspended (0 Pods)</div><div class="val" id="k-susp">0</div></div>
+    <div class="kpi"><div class="label">Warm Worker Pods</div><div class="val" id="k-work">0</div></div>
+    <div class="kpi cyan"><div class="label">Density Ratio</div><div class="val" id="k-ratio">0:1</div></div>
+    <div class="kpi amber"><div class="label">Pinball Migrations</div><div class="val" id="k-mig">0</div></div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="section-title">
+        <span>Physical Warm WorkerPool (8 Pods)</span>
+        <span id="parking-info">Request Parking: --</span>
+      </div>
+      <div class="workers" id="workers"></div>
+
+      <div class="grid-wrap">
+        <div class="section-title">
+          <span>250 Stateful Actor Registry (agent-001 .. agent-250)</span>
+          <span id="spotlight-trail">Spotlight trail: --</span>
+        </div>
+        <div class="actor-grid" id="actor-grid"></div>
+      </div>
+    </div>
+
+    <div class="feed">
+      <div class="section-title"><span>Live Pinball Migrations</span></div>
+      <div id="events"><div class="sub">Waiting for actors to suspend and resume on a new worker...</div></div>
+    </div>
+  </div>
+
+  <script>
+    const shortPod = (p) => {
+      if (!p) return 'idle';
+      const name = p.split('/').pop();
+      const seg = name.split('-');
+      return seg.length >= 2 ? 'worker-' + seg[seg.length - 1] : name;
+    };
+
+    function render(s) {
+      document.getElementById('meta').textContent =
+        `atespace: ${s.atespace}  •  spotlight: ${s.spotlight_actor}  •  updated ${s.timestamp}`;
+
+      const errEl = document.getElementById('err');
+      if (s.poll_error) {
+        errEl.style.display = 'block';
+        errEl.textContent = s.poll_error;
+      } else {
+        errEl.style.display = 'none';
+      }
+
+      document.getElementById('k-total').textContent = s.total_actors;
+      document.getElementById('k-run').textContent = s.running_actors + s.resuming_actors;
+      document.getElementById('k-susp').textContent = s.suspended_actors;
+      document.getElementById('k-work').textContent = s.total_workers;
+      document.getElementById('k-ratio').textContent = s.density_ratio ? s.density_ratio.toFixed(1) + ':1' : '0:1';
+      document.getElementById('k-mig').textContent = s.total_migrations;
+
+      document.getElementById('parking-info').textContent = s.parking
+        ? `Request Parking: ${s.parking.active} parked (budget ${s.parking.max_wait})`
+        : 'Request Parking: port-forward 4040 to view';
+
+      const wEl = document.getElementById('workers');
+      wEl.innerHTML = (s.workers || []).map((w, idx) => {
+        const hosted = w.hosted || [];
+        const hasSpot = hosted.some(a => a.name === s.spotlight_actor);
+        const cls = ['worker', hosted.length ? 'busy' : '', hasSpot ? 'spotlight' : ''].join(' ');
+        const slots = hosted.length
+          ? hosted.map(a => `<div class="slot active ${a.name === s.spotlight_actor ? 'spotlight' : ''}">${a.name} · v${a.version}${a.migrations ? ' · ⇄' + a.migrations : ''}</div>`).join('')
+          : `<div class="slot">warm standby (ready &lt;500ms)</div>`;
+        return `
+          <div class="${cls}">
+            <div class="worker-head">
+              <span>#${idx + 1} ${shortPod(w.pod)}</span>
+              <span>${w.actors || '0/1'}</span>
+            </div>
+            <div class="worker-meta">CPU ${w.cpu || '-'} · MEM ${w.memory || '-'}</div>
+            ${slots}
+          </div>`;
+      }).join('');
+
+      let spotTrail = '--';
+      const gEl = document.getElementById('actor-grid');
+      gEl.innerHTML = (s.actors || []).map(a => {
+        const isSpot = a.name === s.spotlight_actor;
+        if (isSpot && a.trail && a.trail.length) spotTrail = a.trail.join(' → ');
+        const num = a.name.replace('agent-', '');
+        const tip = `${a.name} | ${a.state} | pod=${shortPod(a.worker_pod)} | v${a.version} | migrations=${a.migrations}`;
+        return `<div class="tile ${a.state} ${isSpot ? 'spotlight' : ''}" title="${tip}">${num}</div>`;
+      }).join('');
+      document.getElementById('spotlight-trail').textContent = `${s.spotlight_actor} trail: ${spotTrail}`;
+
+      const eEl = document.getElementById('events');
+      if (s.events && s.events.length) {
+        eEl.innerHTML = s.events.map(ev => `
+          <div class="event ${ev.spotlight ? 'spotlight' : ''}">
+            <div class="ts">${ev.timestamp} · v${ev.version}${ev.spotlight ? ' · SPOTLIGHT' : ''}</div>
+            <div><strong>${ev.actor}</strong>: ${ev.from_pod} → ${ev.to_pod}</div>
+          </div>`).join('');
+      }
+    }
+
+    const es = new EventSource('/events');
+    es.onmessage = (e) => render(JSON.parse(e.data));
+  </script>
+</body>
+</html>

@@ -9,9 +9,6 @@ manifests/stateful-agent-template.yaml
 *.test
 *.out
 coverage.out
-stateful-agent
-burst-driver
-dashboard
 *.log
 *.tmp
 .DS_Store
